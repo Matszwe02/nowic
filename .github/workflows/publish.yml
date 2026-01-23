@@ -28,5 +28,5 @@ jobs:
           # crx_private_key_path: ./path/to/key.pem
 
       # Example: Use the output path in a later step
-      - name: Use package artifact path
-        run: echo "Package artifact path: ${{ steps.publish-chrome-extension.outputs.package-artifact-path }}"
+    #   - name: Use package artifact path
+    #     run: echo "Package artifact path: ${{ steps.publish-chrome-extension.outputs.package-artifact-path }}"
