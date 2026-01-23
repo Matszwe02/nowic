@@ -10,8 +10,6 @@ chrome.storage.local.get(['nowicBackendUrl'], (result) => {
     if (!initialized) {
         initialize();
     }
-  } else {
-    console.warn("Backend URL not set in content.js. Some functionalities may not work.");
   }
 });
 
@@ -191,11 +189,11 @@ async function processLink(link, categoryStates) {
           return text.replace(urlRegex, (url) => `<a href="${url}" target="_blank" style="color: white; text-decoration: underline;">${url}</a>`);
         };
 
-        const showTooltip = (expand = false) => {
+        const showTooltip = (url, expand = false) => {
           clearTimeout(hideTooltipTimeout);
           if (expand) {
             const clickableDescription = makeLinksClickable(description);
-            tooltip.innerHTML = `<strong>${category}</strong><br>[${type}]<br><br>${clickableDescription}`; // Show category and description with clickable links
+            tooltip.innerHTML = `<strong>${category}</strong><br>[${type}]<br><span class="nowic-tooltip-url">${url}</span><br><br>${clickableDescription}`; // Show category and description with clickable links
             tooltip.classList.add('expanded');
           } else {
             tooltip.innerHTML = `<strong>${category}</strong>`; // Show only category
@@ -220,7 +218,7 @@ async function processLink(link, categoryStates) {
         // Add event listeners to the link for hover
         link.addEventListener('mouseenter', () => {
           isHoveringLink = true;
-          showTooltip(false); // Show only category when hovering link
+          showTooltip(href, false); // Show only category when hovering link
         });
 
         link.addEventListener('mouseleave', () => {
@@ -231,7 +229,7 @@ async function processLink(link, categoryStates) {
         // Add event listeners to the dot for hover (considered part of the link for tooltip purposes)
         dot.addEventListener('mouseenter', () => {
           isHoveringLink = true;
-          showTooltip(false);
+          showTooltip(href, false);
         });
 
         dot.addEventListener('mouseleave', () => {
@@ -242,7 +240,7 @@ async function processLink(link, categoryStates) {
         // Add event listeners to the tooltip for hover
         tooltip.addEventListener('mouseenter', () => {
           isHoveringTooltip = true;
-          showTooltip(true); // Show full description when hovering tooltip
+          showTooltip(href, true); // Show full description when hovering tooltip
         });
 
         tooltip.addEventListener('mouseleave', () => {
@@ -401,6 +399,13 @@ const css = `
 .nowic-tooltip strong {
   display: block; /* Ensure strong tag takes its own line */
   margin-bottom: 2px; /* Small margin between category and description */
+}
+
+.nowic-tooltip-url {
+  color: #CCCCCC; /* White text for the URL */
+  text-decoration: none; /* No underline for the URL */
+  display: block; /* Ensure URL takes its own line */
+  margin-bottom: 2px; /* Small margin below the URL */
 }
 
 /* Styles for hidden dot */
