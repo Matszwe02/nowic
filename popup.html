@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>NowIC</title>
+    <style>
+        body
+        {
+            font-family: sans-serif;
+            width: 350px;
+            height: 450px;
+            padding: 10px;
+            background-color: #2970c3;
+            color: white;
+        }
+
+        button
+        {
+            width: 100%;
+            padding: 10px;
+            margin-top: 10px;
+        }
+
+        img
+        {
+            display: flex;
+            margin: auto;
+        }
+
+        #reportDialog
+        {
+            display: none;
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            justify-content: center;
+            align-items: center;
+            color: white;
+        }
+
+        .dialog-content
+        {
+            background-color: #2970c3;
+            padding: 20px;
+            border-radius: 5px;
+            width: 90%;
+            max-width: 450px;
+        }
+
+        .dialog-content label,
+        .dialog-content input,
+        .dialog-content textarea,
+        .dialog-content select
+        {
+            display: block;
+            margin-bottom: 10px;
+            width: 100%;
+        }
+
+        .dialog-content button
+        {
+            margin-top: 10px;
+        }
+
+        #categoryCheckboxes {
+            padding-bottom: 10px;
+        }
+
+        .category-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px;
+            cursor: pointer;
+        }
+
+        .category-item:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+
+        .category-icon {
+            width: 24px; /* Adjust size as needed */
+            height: 24px; /* Adjust size as needed */
+            margin: 0;
+            margin-right: 16px;
+            vertical-align: middle;
+        }
+    </style>
+    <script src="popup.js"></script>
+</head>
+
+<body>
+    <p style="position: absolute; top: 5px; left: 15px;">Extension active</p>
+    <h1 style="text-align: center; margin: 0;">NowIC</h1>
+    <img src="icon.svg" alt="" srcset="" width="50%">
+    <label for="backendUrl">Backend URL:</label>
+    <input type="text" id="backendUrl" placeholder="Enter backend URL">
+    <button id="saveBackendUrl">Save URL</button>
+    <button id="reportButton">Report Website</button>
+
+    <h2 style="margin-top: 20px;">Category Visibility</h2>
+    <div id="categoryCheckboxes" style="margin-top: 10px;">
+        <!-- Category checkboxes will be added here by popup.js -->
+    </div>
+    <div id="status" style="color: red;font-size: 15pt;font-weight: bold;"></div>
+
+    <div id="reportDialog">
+        <div class="dialog-content">
+            <div id="report-status" style="color: red"></div>
+            <h2>Report Website</h2>
+            <label for="reportUrl">URL:</label>
+            <input type="text" id="reportUrl" readonly>
+
+            <label for="reportCategory">Category:</label>
+            <select id="reportCategory"></select>
+            <div id="categoryDescription" style="margin-top: 5px; font-size: 0.9em; margin-bottom: 10px;"></div>
+
+            <label for="reportType">Type:</label>
+            <select id="reportType">
+                <option value="Article">Article</option>
+                <option value="Author">Author</option>
+                <option value="Website">Website</option>
+            </select>
+
+            <label for="reportText">Description:</label>
+            <textarea id="reportText" rows="6"></textarea>
+
+            <button id="submitReport">Submit Report</button>
+            <button id="cancelReport">Cancel</button>
+        </div>
+    </div>
+</body>
+
+</html>

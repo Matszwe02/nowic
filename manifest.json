@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "NowIC",
+  "version": "0.0.1",
+  "description": "NowIC Internet Censoring tool",
+  "icons": {
+    "128": "icon.png"
+  },
+  "permissions": [
+    "activeTab",
+    "tabs",
+    "storage"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_end"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  }
+}
