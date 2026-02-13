@@ -118,10 +118,12 @@
               }
 
               // Populate reportCategorySelect
-              const option = document.createElement('option');
-              option.value = categoryKey;
-              option.textContent = categoryKey.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()); // Format for display
-              reportCategorySelect.appendChild(option);
+              if (data[categoryKey][1].trim() != '') {
+                const option = document.createElement('option');
+                option.value = categoryKey;
+                option.textContent = categoryKey.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()); // Format for display
+                reportCategorySelect.appendChild(option);
+              }
 
               // Create category item with eye icon
               const categoryItem = document.createElement('div');
