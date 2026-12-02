@@ -129,6 +129,7 @@
               const categoryItem = document.createElement('div');
               categoryItem.className = 'category-item';
               categoryItem.dataset.category = categoryKey;
+              categoryItem.title = data[categoryKey][1].trim() || '';
 
               const icon = document.createElement('img');
               icon.className = 'category-icon';
