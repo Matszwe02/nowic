@@ -10,7 +10,7 @@ jobs:
 
       - name: Archive Extension
         run: |
-          cd src
+          cd extension
           zip -r ../extension.zip .
 
       - name: Publish to Chrome Web Store
