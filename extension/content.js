@@ -32,6 +32,7 @@ const applyCategoryVisibility = (categoryStates) => {
   const allLinks = document.querySelectorAll('a');
   enqueueLinks(allLinks);
   processLinkQueue(categoryStates); // Pass categoryStates
+  currentPageCheckedUrl = null; // Re-check the current page on the next queue tick
 };
 
 // Listen for messages from the popup script
@@ -69,7 +70,7 @@ async function fetchCategoryColors() {
 async function fetchSitesData(urls) {
   if (!backendUrl) {
     console.warn("Backend URL not set. Cannot fetch sites data.");
-    return;
+    return {};
   }
   try {
     const response = await fetch(`${backendUrl}/api/sites`, {
@@ -82,16 +83,21 @@ async function fetchSitesData(urls) {
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);
     }
-    sitesData = await response.json();
-    console.log("Fetched sites data:", sitesData);
+    return await response.json();
   } catch (error) {
     console.error("Error fetching sites data:", error);
+    return {};
   }
 }
 
 // Function to update tooltip position
-function updateTooltipPosition(dot, tooltip, color) {
+function updateTooltipPosition(dot, tooltip, color, placement) {
   const dotRect = dot.getBoundingClientRect();
+  if (placement === 'below') {
+    tooltip.style.top = `${dotRect.bottom + 5}px`;
+    tooltip.style.left = `${dotRect.left + 10}px`;
+    return;
+  }
   const tooltipRect = tooltip.getBoundingClientRect();
 
   let top = dotRect.top + (dotRect.height / 2) - (tooltipRect.height / 2); // Center vertically relative to dot
@@ -125,6 +131,93 @@ function updateTooltipPosition(dot, tooltip, color) {
   tooltip.style.left = `${left}px`;
   tooltip.style.setProperty('--arrow-direction', arrowDirection);
   tooltip.style.setProperty('--tooltip-color', color); // Set CSS variable for arrow color
+}
+
+// Helper function to make URLs in text clickable
+function makeLinksClickable(text) {
+  const urlRegex = /(https?:\/\/[^\s]+)/g;
+  return text.replace(urlRegex, (url) => `<a href="${url}" target="_blank" style="color: white; text-decoration: underline;">${url}</a>`);
+}
+
+// Report tooltip shown while hovering any of hoverEls; hovering the tooltip expands it to full details
+function attachTooltip({ anchor, hoverEls, category, description, type, url, color, placement, expanded = false, parent = document.body }) {
+  const tooltip = document.createElement('div');
+  tooltip.classList.add('nowic-tooltip');
+  tooltip.style.backgroundColor = color;
+  parent.appendChild(tooltip);
+
+  let hovering = 0; // Number of hovered elements (targets + tooltip)
+  let hideTooltipTimeout;
+
+  const showTooltip = (expand) => {
+    clearTimeout(hideTooltipTimeout);
+    tooltip.innerHTML = expand
+      ? `<strong>${category}</strong><br>[${type}]<br><span class="nowic-tooltip-url">${url}</span><br><br>${makeLinksClickable(description)}`
+      : `<strong>${category}</strong>`;
+    tooltip.classList.toggle('expanded', expand);
+    updateTooltipPosition(anchor, tooltip, color, placement);
+    tooltip.style.opacity = '1';
+    tooltip.style.pointerEvents = 'auto';
+  };
+
+  const hideTooltip = () => {
+    hideTooltipTimeout = setTimeout(() => {
+      if (!hovering) {
+        tooltip.style.opacity = '0';
+        tooltip.style.pointerEvents = 'none';
+      }
+    }, 100); // Small delay to allow moving between target and tooltip
+  };
+
+  for (const el of [...hoverEls, tooltip]) {
+    el.addEventListener('mouseenter', () => { hovering++; showTooltip(expanded || el === tooltip); });
+    el.addEventListener('mouseleave', () => { hovering--; hideTooltip(); });
+  }
+}
+
+// --- Ribbon for the currently visited page ---
+let currentPageCheckedUrl = null;
+let ribbonDismissedUrl = null;
+let restoreStyles = []; // [element, property, original value] of styles changed to make room for the ribbon
+
+function setStyle(el, prop, value) {
+  restoreStyles.push([el, prop, el.style.getPropertyValue(prop)]);
+  el.style.setProperty(prop, value, 'important');
+}
+
+function removePageRibbon() {
+  document.querySelectorAll('.nowic-ribbon').forEach(r => r.remove());
+  restoreStyles.forEach(([el, prop, value]) => el.style.setProperty(prop, value));
+  restoreStyles = [];
+}
+
+async function checkCurrentPage(categoryStates) {
+  const url = currentPageCheckedUrl = window.location.href;
+  const entry = (await fetchSitesData([url]))[url];
+  if (url !== window.location.href) return; // Navigated away meanwhile
+  removePageRibbon();
+  if (!Array.isArray(entry) || entry.length <= 2 || ribbonDismissedUrl === url) return;
+  const [category, description, type] = entry;
+  if (categoryStates[category] === 1) return; // Not for categories with hidden dots
+  const color = categoryColors[category] || "#747474";
+
+  const ribbon = document.createElement('div');
+  ribbon.className = 'nowic-ribbon';
+  ribbon.style.backgroundColor = color;
+  ribbon.innerHTML = `<span class="nowic-ribbon-label">${`<span>${category}</span>`.repeat(Math.ceil(screen.width / 50))}</span><button class="nowic-ribbon-close" title="Dismiss">\u00d7</button>`;
+  ribbon.lastChild.onclick = () => { ribbonDismissedUrl = url; removePageRibbon(); };
+  document.documentElement.appendChild(ribbon);
+  attachTooltip({ anchor: ribbon, hoverEls: [ribbon.firstChild], category, description, type, url, color, placement: 'below', expanded: true, parent: ribbon });
+
+  // Push the page, and any fixed/sticky elements pinned to its top, below the ribbon
+  const height = ribbon.offsetHeight;
+  setStyle(document.documentElement, 'margin-top', `${height}px`);
+  for (const el of document.body.querySelectorAll('*')) {
+    const { position, top } = getComputedStyle(el);
+    if ((position === 'fixed' || position === 'sticky') && parseFloat(top) < height && !el.matches('.nowic-tooltip')) {
+      setStyle(el, 'top', `${parseFloat(top) + height}px`);
+    }
+  }
 }
 
 async function processLink(link, categoryStates) {
@@ -172,81 +265,7 @@ async function processLink(link, categoryStates) {
         dot.style.color = color; // Set dot color
         zeroContainer.appendChild(dot); // Append the dot inside the container
 
-        // Create tooltip element
-        let tooltip = document.createElement('div');
-        tooltip.classList.add('nowic-tooltip');
-        tooltip.innerHTML = `<strong>${category}</strong>`; // Show only category
-        tooltip.style.backgroundColor = color; // Set tooltip background color
-        document.body.appendChild(tooltip); // Append to body once
-
-        let isHoveringLink = false;
-        let isHoveringTooltip = false;
-        let hideTooltipTimeout;
-
-        // Helper function to make URLs in text clickable
-        const makeLinksClickable = (text) => {
-          const urlRegex = /(https?:\/\/[^\s]+)/g;
-          return text.replace(urlRegex, (url) => `<a href="${url}" target="_blank" style="color: white; text-decoration: underline;">${url}</a>`);
-        };
-
-        const showTooltip = (url, expand = false) => {
-          clearTimeout(hideTooltipTimeout);
-          if (expand) {
-            const clickableDescription = makeLinksClickable(description);
-            tooltip.innerHTML = `<strong>${category}</strong><br>[${type}]<br><span class="nowic-tooltip-url">${url}</span><br><br>${clickableDescription}`; // Show category and description with clickable links
-            tooltip.classList.add('expanded');
-          } else {
-            tooltip.innerHTML = `<strong>${category}</strong>`; // Show only category
-            tooltip.classList.remove('expanded');
-          }
-          updateTooltipPosition(dot, tooltip, color); // Pass color to updateTooltipPosition
-          tooltip.style.opacity = '1';
-          tooltip.style.pointerEvents = 'auto';
-        };
-
-        const hideTooltip = () => {
-          hideTooltipTimeout = setTimeout(() => {
-            if (!isHoveringLink && !isHoveringTooltip) {
-              tooltip.style.opacity = '0';
-              tooltip.style.pointerEvents = 'none';
-              tooltip.textContent = category; // Revert to only category
-              tooltip.classList.remove('expanded'); // Ensure expanded class is removed when hidden
-            }
-          }, 100); // Small delay to allow moving between link and tooltip
-        };
-
-        // Add event listeners to the link for hover
-        link.addEventListener('mouseenter', () => {
-          isHoveringLink = true;
-          showTooltip(href, false); // Show only category when hovering link
-        });
-
-        link.addEventListener('mouseleave', () => {
-          isHoveringLink = false;
-          hideTooltip();
-        });
-
-        // Add event listeners to the dot for hover (considered part of the link for tooltip purposes)
-        dot.addEventListener('mouseenter', () => {
-          isHoveringLink = true;
-          showTooltip(href, false);
-        });
-
-        dot.addEventListener('mouseleave', () => {
-          isHoveringLink = false;
-          hideTooltip();
-        });
-
-        // Add event listeners to the tooltip for hover
-        tooltip.addEventListener('mouseenter', () => {
-          isHoveringTooltip = true;
-          showTooltip(href, true); // Show full description when hovering tooltip
-        });
-
-        tooltip.addEventListener('mouseleave', () => {
-          isHoveringTooltip = false;
-          hideTooltip();
-        });
+        attachTooltip({ anchor: dot, hoverEls: [link, dot], category, description, type, url: href, color });
       } else if (state === 1) { // Hidden (only hide the dot)
         // Ensure the dot container exists before trying to hide it
         const dotContainer = link.querySelector('.nowic-zero-container');
@@ -322,12 +341,15 @@ function enqueueLinks(links) {
 }
 
 async function processLinkQueue(categoryStates = {}) { // Default to empty object
+  if (currentPageCheckedUrl !== window.location.href) {
+    checkCurrentPage(categoryStates);
+  }
   if (linksToPoll.length >= 1) {
     const urls = linksToPoll.map(link => link.href);
     const currentLinks = [...linksToPoll];
     linksToPoll = [];
 
-    await fetchSitesData(urls);
+    sitesData = await fetchSitesData(urls);
     await processLinks(currentLinks, categoryStates);
   }
 
@@ -406,6 +428,39 @@ const css = `
   text-decoration: none; /* No underline for the URL */
   display: block; /* Ensure URL takes its own line */
   margin-bottom: 2px; /* Small margin below the URL */
+}
+
+/* Ribbon shown on top of a reported page, category text repeated across it */
+.nowic-ribbon {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2147483646; /* Just below tooltips */
+  display: flex;
+  padding: 4px 8px 4px 0;
+  color: #FFFFFF;
+  font: 13px/1.4 sans-serif;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.nowic-ribbon-label {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.nowic-ribbon-label span {
+  padding: 0 1.5em;
+}
+
+.nowic-ribbon-close {
+  all: unset;
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+  padding: 0 4px;
 }
 
 /* Styles for hidden dot */
